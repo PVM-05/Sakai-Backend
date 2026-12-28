@@ -1,3 +1,6 @@
+# EN: Command-line tool that creates an administrator. The website offers no way to become
+# one.
+# VI: Công cụ dòng lệnh tạo tài khoản quản trị. Website không có cách nào để tự lấy quyền này.
 """Tạo tài khoản quản trị: python -m app.create_admin email@cua-ban.com"""
 
 import sys
@@ -12,6 +15,8 @@ from .schemas import RegisterIn
 from .security import hash_password
 
 
+# EN: getpass hides the password while typing and keeps it out of the command history.
+# VI: getpass ẩn mật khẩu khi gõ và không để lại trong lịch sử lệnh.
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")

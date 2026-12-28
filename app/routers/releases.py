@@ -1,3 +1,5 @@
+# EN: File download.
+# VI: Tải tệp.
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
 
@@ -7,6 +9,10 @@ from ..models import Download, Release
 router = APIRouter(prefix="/releases", tags=["Phiên bản"])
 
 
+# EN: Records the download, then redirects to the real file. The file is hosted elsewhere, so
+# this server sends no large data.
+# VI: Ghi nhận lượt tải rồi chuyển đến tệp thật. Tệp nằm ở nơi khác nên máy chủ này không phải
+# gửi dữ liệu lớn.
 @router.get("/{release_id}/download", status_code=302)
 def download(release_id: int, db: Db, user: OptionalUser):
     release = db.get(Release, release_id)

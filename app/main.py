@@ -1,3 +1,7 @@
+# EN: Entry point of the API. It creates the application, defines the error format and
+# connects the routers.
+# VI: Điểm khởi đầu của API. Tệp này tạo ứng dụng, quy định dạng thông báo lỗi và nối các nhóm
+# endpoint.
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -21,6 +25,8 @@ FIELD_MESSAGES = {
 }
 
 
+# EN: Returns one readable message and never echoes the submitted data, which may include a
+# password.
 @app.exception_handler(RequestValidationError)
 async def validation_error(_request: Request, error: RequestValidationError):
     """Báo lỗi bằng tiếng Việt và không gửi lại dữ liệu đã nhập, như mật khẩu."""
@@ -33,6 +39,8 @@ for module in (auth, products, releases, feedback, admin):
     app.include_router(module.router, prefix="/api")
 
 
+# EN: Used by hosting services to check that the server is alive.
+# VI: Dịch vụ máy chủ gọi địa chỉ này để biết API còn hoạt động.
 @app.get("/api/health", tags=["Hệ thống"])
 def health():
     return {"status": "ok"}

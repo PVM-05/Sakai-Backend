@@ -1,3 +1,7 @@
+# EN: Shapes of the data that enters and leaves the API. Pydantic validates every request
+# before our code runs. Names ending in In are inputs, names ending in Out are outputs.
+# VI: Hình dạng dữ liệu vào và ra của API. Pydantic kiểm tra mọi yêu cầu trước khi mã xử lý
+# chạy. Tên kết thúc bằng In là đầu vào, bằng Out là đầu ra.
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -13,11 +17,14 @@ from pydantic import (
 )
 
 
+# EN: SQLite drops the time zone, so UTC is attached again before the value is returned.
 def as_utc(value: datetime) -> datetime:
     """SQLite không lưu múi giờ, nên gắn lại UTC khi trả về."""
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
+# EN: Only https links are accepted, which blocks javascript: links and unencrypted downloads.
+# VI: Chỉ nhận liên kết https, nhờ đó chặn được liên kết javascript: và tải tệp không mã hóa.
 def https_only(value: str) -> str:
     url = TypeAdapter(HttpUrl).validate_python(value)
     if url.scheme != "https":
@@ -47,6 +54,8 @@ class Output(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# EN: There is no is_admin field here, so nobody can register themselves as an administrator.
+# VI: Lớp này không có trường is_admin, nên không ai tự đăng ký được quyền quản trị.
 class RegisterIn(BaseModel):
     email: Email
     name: Name
@@ -58,6 +67,8 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+# EN: Lists the fields that may be returned. The password hash is left out on purpose.
+# VI: Liệt kê các trường được phép trả về. Mã băm mật khẩu được cố ý bỏ ra ngoài.
 class UserOut(Output):
     id: int
     email: str
@@ -113,6 +124,8 @@ class AdminProductOut(ProductOut):
     is_published: bool
 
 
+# EN: Administrators also see the original link and the download count.
+# VI: Quản trị viên xem thêm được liên kết gốc và số lượt tải.
 class AdminReleaseOut(ReleaseOut):
     product_id: int
     download_url: str

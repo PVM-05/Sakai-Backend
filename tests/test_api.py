@@ -1,3 +1,5 @@
+# EN: Tests of the public behaviour: accounts, permissions, products, releases and feedback.
+# VI: Kiểm thử hành vi công khai: tài khoản, phân quyền, sản phẩm, phiên bản và góp ý.
 import pytest
 
 from tests.conftest import PASSWORD
@@ -54,6 +56,8 @@ def test_validation_does_not_echo_password(client):
     assert response.json() == {"detail": "Mật khẩu cần từ 8 đến 128 ký tự"}
 
 
+# EN: Security: extra fields in the request must be ignored.
+# VI: Bảo mật: trường thừa trong yêu cầu phải bị bỏ qua.
 def test_register_cannot_grant_admin(client):
     data = {"email": "a@example.com", "name": "A", "password": PASSWORD, "is_admin": True}
     assert client.post("/api/auth/register", json=data).json()["is_admin"] is False
@@ -106,6 +110,8 @@ def test_hidden_release_is_not_public(client, admin_client, product_id):
     assert client.get(f"/api/releases/{release_id}/download").status_code == 404
 
 
+# EN: Hiding a product must also block the direct download link.
+# VI: Ẩn sản phẩm thì liên kết tải trực tiếp cũng phải bị chặn.
 def test_hidden_product_hides_its_releases(client, admin_client, product_id):
     release = {**RELEASE, "product_id": product_id}
     release_id = admin_client.post("/api/admin/releases", json=release).json()["id"]
@@ -145,6 +151,8 @@ def test_feedback(client, user_client, admin_client):
     assert admin_client.get("/api/feedback").json() == []
 
 
+# EN: A locked user loses access at once, even with a valid cookie.
+# VI: Người bị khóa mất quyền ngay, dù cookie vẫn còn hạn.
 def test_locked_user_loses_access(user_client, admin_client):
     user_id = user_client.get("/api/auth/me").json()["id"]
     admin_id = admin_client.get("/api/auth/me").json()["id"]

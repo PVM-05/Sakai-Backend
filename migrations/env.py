@@ -1,3 +1,7 @@
+# EN: Alembic setup, mostly generated. It takes the database address and the tables from the
+# application.
+# VI: Cấu hình Alembic, phần lớn được sinh tự động. Địa chỉ cơ sở dữ liệu và danh sách bảng
+# lấy từ ứng dụng.
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config

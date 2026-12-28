@@ -1,3 +1,7 @@
+# EN: Database tables, written as SQLAlchemy classes. Relations: Product 1-n Release 1-n
+# Download, User 1-n Download, User 1-n Feedback.
+# VI: Các bảng dữ liệu viết dưới dạng lớp SQLAlchemy. Quan hệ: Product 1-n Release 1-n
+# Download, User 1-n Download, User 1-n Feedback.
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
@@ -10,6 +14,8 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# EN: An account. Only the Argon2 hash is stored, never the password itself.
+# VI: Tài khoản người dùng. Chỉ lưu mã băm Argon2, không lưu mật khẩu gốc.
 class User(Base):
     __tablename__ = "users"
 
@@ -22,6 +28,10 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+# EN: A product shown on the website. The slug is the readable part of its URL, for example
+# /san-pham/sakai-studio.
+# VI: Sản phẩm hiển thị trên website. Slug là phần dễ đọc trong địa chỉ, ví dụ
+# /san-pham/sakai-studio.
 class Product(Base):
     __tablename__ = "products"
 
@@ -35,6 +45,10 @@ class Product(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+# EN: One version of a product. Two products may both have version 1.0.0, but one product
+# cannot have it twice.
+# VI: Một phiên bản của sản phẩm. Hai sản phẩm có thể cùng có bản 1.0.0, nhưng một sản phẩm
+# không được trùng phiên bản.
 class Release(Base):
     __tablename__ = "releases"
     __table_args__ = (UniqueConstraint("product_id", "version"),)
@@ -49,6 +63,9 @@ class Release(Base):
     product: Mapped[Product] = relationship()
 
 
+# EN: One row per click on a download link. The user is empty for visitors who are not logged
+# in.
+# VI: Mỗi lần bấm liên kết tải tạo một dòng. Khách chưa đăng nhập thì để trống người dùng.
 class Download(Base):
     __tablename__ = "downloads"
 
@@ -58,6 +75,8 @@ class Download(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+# EN: A suggestion or bug report sent by a logged-in user.
+# VI: Góp ý hoặc báo lỗi do người dùng đã đăng nhập gửi.
 class Feedback(Base):
     __tablename__ = "feedback"
 

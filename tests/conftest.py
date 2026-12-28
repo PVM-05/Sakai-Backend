@@ -1,3 +1,7 @@
+# EN: Shared test setup. Each test gets an empty in-memory database, so tests never affect
+# each other or the real data.
+# VI: Phần chuẩn bị chung cho kiểm thử. Mỗi bài dùng một cơ sở dữ liệu trống trong bộ nhớ, nên
+# không ảnh hưởng nhau hay dữ liệu thật.
 import os
 
 os.environ["SECRET_KEY"] = "khoa-chi-dung-khi-kiem-thu-0123456789"
@@ -29,6 +33,10 @@ def db():
     engine.dispose()
 
 
+# EN: Replaces the real database with the test one. Each client keeps its own cookies, like a
+# separate browser.
+# VI: Thay cơ sở dữ liệu thật bằng bản kiểm thử. Mỗi client giữ cookie riêng, giống một trình
+# duyệt riêng.
 @pytest.fixture
 def make_client(db):
     app.dependency_overrides[get_db] = lambda: db

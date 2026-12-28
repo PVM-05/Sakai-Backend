@@ -1,3 +1,5 @@
+# EN: Adds the first product. Running it again is safe because it checks for an existing row.
+# VI: Thêm sản phẩm đầu tiên. Chạy lại vẫn an toàn vì có kiểm tra dữ liệu đã tồn tại.
 """Thêm sản phẩm Sakai Studio nếu chưa có: python -m app.seed"""
 
 import sys

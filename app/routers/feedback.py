@@ -1,3 +1,5 @@
+# EN: Feedback sent by users. Each user only sees their own messages.
+# VI: Góp ý của người dùng. Mỗi người chỉ xem được góp ý của mình.
 from fastapi import APIRouter
 from sqlalchemy import select
 

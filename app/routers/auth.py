@@ -1,3 +1,5 @@
+# EN: Registration, login, logout and the current account.
+# VI: Đăng ký, đăng nhập, đăng xuất và thông tin tài khoản hiện tại.
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +13,10 @@ from ..security import COOKIE_NAME, create_token, hash_password, verify_password
 router = APIRouter(prefix="/auth", tags=["Tài khoản"])
 
 
+# EN: HttpOnly keeps JavaScript from reading the cookie; SameSite=Lax stops other sites from
+# sending requests with it.
+# VI: HttpOnly không cho JavaScript đọc cookie, SameSite=Lax ngăn website khác gửi yêu cầu kèm
+# cookie này.
 def set_session(response: Response, user: User) -> None:
     response.set_cookie(
         COOKIE_NAME,
@@ -22,6 +28,10 @@ def set_session(response: Response, user: User) -> None:
     )
 
 
+# EN: The unique column decides whether the email is taken. Checking first would let two
+# simultaneous requests both pass.
+# VI: Cột duy nhất quyết định email đã dùng hay chưa. Nếu kiểm tra trước thì hai yêu cầu cùng
+# lúc có thể cùng lọt qua.
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(data: RegisterIn, response: Response, db: Db):
     user = User(email=data.email, name=data.name, password_hash=hash_password(data.password))
@@ -35,6 +45,10 @@ def register(data: RegisterIn, response: Response, db: Db):
     return user
 
 
+# EN: The same message is used for a wrong email and a wrong password, so attackers learn
+# nothing.
+# VI: Sai email và sai mật khẩu dùng chung một thông báo để người dò mật khẩu không có thêm
+# thông tin.
 @router.post("/login", response_model=UserOut)
 def login(data: LoginIn, response: Response, db: Db):
     user = db.scalar(select(User).where(User.email == data.email))

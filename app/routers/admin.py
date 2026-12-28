@@ -1,3 +1,7 @@
+# EN: Administration endpoints. The router itself requires an administrator, so a new endpoint
+# added here is protected by default.
+# VI: Các endpoint quản trị. Cả nhóm yêu cầu quyền quản trị, nên endpoint mới thêm vào đây
+# được bảo vệ sẵn.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +23,8 @@ from ..schemas import (
 router = APIRouter(prefix="/admin", tags=["Quản trị"], dependencies=[Depends(admin_user)])
 
 
+# EN: Loads a row by id or stops with 404.
+# VI: Nạp một dòng theo mã, không có thì dừng với mã 404.
 def find(db, model, item_id: int):
     item = db.get(model, item_id)
     if item is None:
@@ -26,6 +32,8 @@ def find(db, model, item_id: int):
     return item
 
 
+# EN: Saves a row. A duplicate value cancels the transaction and becomes a readable 409 error.
+# VI: Lưu một dòng. Giá trị trùng sẽ hủy giao dịch và trả về lỗi 409 dễ hiểu.
 def save(db, item, conflict: str) -> None:
     db.add(item)
     try:
@@ -35,6 +43,8 @@ def save(db, item, conflict: str) -> None:
         raise HTTPException(409, conflict)
 
 
+# EN: Adds the download count, which is computed from the downloads table and not stored.
+# VI: Thêm số lượt tải, được đếm từ bảng downloads chứ không lưu sẵn.
 def release_output(db, release: Release) -> AdminReleaseOut:
     result = AdminReleaseOut.model_validate(release)
     result.download_count = db.scalar(
@@ -94,6 +104,8 @@ def list_users(db: Db):
     return db.scalars(select(User).order_by(User.id.desc())).all()
 
 
+# EN: Locks or unlocks an account. Administrators cannot lock themselves out.
+# VI: Khóa hoặc mở khóa tài khoản. Quản trị viên không thể tự khóa mình.
 @router.patch("/users/{user_id}", response_model=UserOut)
 def update_user(user_id: int, data: UserUpdate, db: Db, admin: AdminUser):
     if user_id == admin.id:
