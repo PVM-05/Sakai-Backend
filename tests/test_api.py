@@ -1,0 +1,156 @@
+import pytest
+
+from tests.conftest import PASSWORD
+
+RELEASE = {
+    "version": "1.0.0",
+    "notes": "Bản đầu tiên",
+    "download_url": "https://example.com/sakai.exe",
+    "is_published": True,
+}
+
+
+PRODUCT = {
+    "slug": "sakai-studio",
+    "name": "Sakai Studio",
+    "summary": "Việt hóa video",
+    "image_path": "/xoa-phu-de.webp",
+    "is_published": True,
+}
+
+
+@pytest.fixture
+def product_id(admin_client):
+    return admin_client.post("/api/admin/products", json=PRODUCT).json()["id"]
+
+
+def test_register_login_logout(client):
+    data = {"email": "Khach@Example.com", "name": "Khách", "password": PASSWORD}
+    response = client.post("/api/auth/register", json=data)
+    assert response.status_code == 201
+    assert "password" not in response.text
+    assert "httponly" in response.headers["set-cookie"].lower()
+    assert client.get("/api/auth/me").json()["email"] == "khach@example.com"
+
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+
+    login = {"email": "khach@example.com", "password": PASSWORD}
+    assert client.post("/api/auth/login", json=login).status_code == 200
+    assert client.post("/api/auth/register", json=data).status_code == 409
+
+
+@pytest.mark.parametrize("email", ["khach@example.com", "khong-co@example.com"])
+def test_wrong_login_gives_same_answer(user_client, email):
+    response = user_client.post("/api/auth/login", json={"email": email, "password": "sai"})
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Email hoặc mật khẩu không đúng"
+
+
+def test_validation_does_not_echo_password(client):
+    data = {"email": "khach@example.com", "name": "Khách", "password": "ngan"}
+    response = client.post("/api/auth/register", json=data)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Mật khẩu cần từ 8 đến 128 ký tự"}
+
+
+def test_register_cannot_grant_admin(client):
+    data = {"email": "a@example.com", "name": "A", "password": PASSWORD, "is_admin": True}
+    assert client.post("/api/auth/register", json=data).json()["is_admin"] is False
+
+
+def test_forged_cookie_is_rejected(client):
+    client.cookies.set("sakai_session", "khong-hop-le")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+@pytest.mark.parametrize("path", ["products", "releases", "users", "feedback"])
+def test_admin_pages_need_admin(client, user_client, path):
+    assert client.get(f"/api/admin/{path}").status_code == 401
+    assert user_client.get(f"/api/admin/{path}").status_code == 403
+
+
+def test_product_release_and_download_count(client, admin_client, product_id):
+    release = {**RELEASE, "product_id": product_id}
+    created = admin_client.post("/api/admin/releases", json=release)
+    assert created.status_code == 201
+    assert admin_client.post("/api/admin/releases", json=release).status_code == 409
+    assert admin_client.post("/api/admin/products", json=PRODUCT).status_code == 409
+
+    assert [item["slug"] for item in client.get("/api/products").json()] == ["sakai-studio"]
+    detail = client.get("/api/products/sakai-studio").json()
+    assert [item["version"] for item in detail["releases"]] == ["1.0.0"]
+    assert detail["releases"][0]["created_at"].endswith("Z")
+    assert "download_url" not in detail["releases"][0]
+
+    url = f"/api/releases/{created.json()['id']}/download"
+    response = client.get(url, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == RELEASE["download_url"]
+    assert admin_client.get("/api/admin/releases").json()[0]["download_count"] == 1
+
+
+def test_two_products_can_share_version(admin_client, product_id):
+    other = admin_client.post("/api/admin/products", json={**PRODUCT, "slug": "khac"}).json()["id"]
+    for item in (product_id, other):
+        data = {**RELEASE, "product_id": item}
+        assert admin_client.post("/api/admin/releases", json=data).status_code == 201
+
+
+def test_hidden_release_is_not_public(client, admin_client, product_id):
+    release = {**RELEASE, "product_id": product_id}
+    release_id = admin_client.post("/api/admin/releases", json=release).json()["id"]
+    hidden = {**release, "is_published": False}
+    assert admin_client.put(f"/api/admin/releases/{release_id}", json=hidden).status_code == 200
+    assert client.get("/api/products/sakai-studio").json()["releases"] == []
+    assert client.get(f"/api/releases/{release_id}/download").status_code == 404
+
+
+def test_hidden_product_hides_its_releases(client, admin_client, product_id):
+    release = {**RELEASE, "product_id": product_id}
+    release_id = admin_client.post("/api/admin/releases", json=release).json()["id"]
+    hidden = {**PRODUCT, "is_published": False}
+    assert admin_client.put(f"/api/admin/products/{product_id}", json=hidden).status_code == 200
+    assert client.get("/api/products").json() == []
+    assert client.get("/api/products/sakai-studio").status_code == 404
+    assert client.get(f"/api/releases/{release_id}/download").status_code == 404
+
+
+def test_release_needs_existing_product(admin_client):
+    data = {**RELEASE, "product_id": 999}
+    assert admin_client.post("/api/admin/releases", json=data).status_code == 404
+
+
+@pytest.mark.parametrize("url", ["http://example.com/a.exe", "javascript:alert(1)"])
+def test_download_url_must_be_https(admin_client, product_id, url):
+    data = {**RELEASE, "product_id": product_id, "download_url": url}
+    assert admin_client.post("/api/admin/releases", json=data).status_code == 422
+
+
+@pytest.mark.parametrize("path", ["//example.com/a.png", "https://example.com/a.png", "a.png"])
+def test_image_must_be_local(admin_client, path):
+    data = {**PRODUCT, "image_path": path}
+    assert admin_client.post("/api/admin/products", json=data).status_code == 422
+
+
+def test_feedback(client, user_client, admin_client):
+    assert client.post("/api/feedback", json={"message": "Chào"}).status_code == 401
+    assert user_client.post("/api/feedback", json={"message": "   "}).status_code == 422
+    item = user_client.post("/api/feedback", json={"message": "Rất tốt"}).json()
+
+    listed = admin_client.get("/api/admin/feedback").json()
+    assert listed[0]["user"]["email"] == "khach@example.com"
+    admin_client.patch(f"/api/admin/feedback/{item['id']}", json={"is_resolved": True})
+    assert user_client.get("/api/feedback").json()[0]["is_resolved"] is True
+    assert admin_client.get("/api/feedback").json() == []
+
+
+def test_locked_user_loses_access(user_client, admin_client):
+    user_id = user_client.get("/api/auth/me").json()["id"]
+    admin_id = admin_client.get("/api/auth/me").json()["id"]
+    locked = {"is_active": False}
+    assert admin_client.patch(f"/api/admin/users/{user_id}", json=locked).status_code == 200
+    assert user_client.get("/api/auth/me").status_code == 401
+    login = {"email": "khach@example.com", "password": PASSWORD}
+    assert user_client.post("/api/auth/login", json=login).status_code == 403
+    assert admin_client.patch(f"/api/admin/users/{admin_id}", json=locked).status_code == 400
