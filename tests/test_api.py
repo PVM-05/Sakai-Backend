@@ -162,3 +162,31 @@ def test_locked_user_loses_access(user_client, admin_client):
     login = {"email": "khach@example.com", "password": PASSWORD}
     assert user_client.post("/api/auth/login", json=login).status_code == 403
     assert admin_client.patch(f"/api/admin/users/{admin_id}", json=locked).status_code == 400
+
+
+def test_store(client, user_client, admin_client):
+    product = {**PRODUCT, "price": 50000, "category": "skill"}
+    pid = admin_client.post("/api/admin/products", json=product).json()["id"]
+    release = admin_client.post("/api/admin/releases", json={**RELEASE, "product_id": pid}).json()
+    url = f"/api/releases/{release['id']}/download"
+    data = {"product_id": pid, "price": 50000}
+    assert client.post("/api/orders", json=data).status_code == 401
+    assert client.get(url, follow_redirects=False).status_code == 401
+    assert user_client.post("/api/orders", json={**data, "price": 1}).status_code == 409
+    assert user_client.post("/api/orders", json=data).status_code == 201
+    assert user_client.post("/api/orders", json=data).status_code == 409
+    assert user_client.get(url, follow_redirects=False).status_code == 403
+    assert admin_client.get("/api/orders").json() == []
+    assert user_client.get("/api/admin/orders").status_code == 403
+    order = admin_client.get("/api/admin/orders").json()[0]
+    assert order["email"] == "khach@example.com"
+    path = f"/api/admin/orders/{order['id']}"
+    assert user_client.patch(path, json={"status": "paid"}).status_code == 403
+    assert admin_client.patch(path, json={"status": "cancelled"}).status_code == 204
+    assert admin_client.patch(path, json={"status": "paid"}).status_code == 409
+    new = user_client.post("/api/orders", json=data).json()
+    admin_client.put(f"/api/admin/products/{pid}", json={**product, "price": 120000})
+    assert user_client.get("/api/orders").json()[0]["price"] == 50000
+    assert admin_client.patch(f"/api/admin/orders/{new['id']}", json={"status":"paid"}).status_code == 204
+    assert user_client.get(url, follow_redirects=False).status_code == 302
+    assert user_client.post("/api/orders", json={**data, "price": 120000}).status_code == 409

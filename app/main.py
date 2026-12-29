@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from .routers import admin, auth, feedback, products, releases
+from .routers import orders, admin, auth, feedback, products, releases
 
 app = FastAPI(title="Sakai API", version="0.1.0")
 
@@ -15,6 +15,7 @@ FIELD_MESSAGES = {
     "password": "Mật khẩu cần từ 8 đến 128 ký tự",
     "name": "Tên cần từ 1 đến 100 ký tự",
     "slug": "Đường dẫn chỉ gồm chữ thường không dấu, số và gạch ngang",
+    "price": "Giá phải là số nguyên từ 0 đến 2 tỷ đồng",
     "summary": "Mô tả ngắn cần từ 1 đến 300 ký tự",
     "description": "Mô tả quá dài",
     "image_path": "Đường dẫn ảnh phải có dạng /ten-anh.webp",
@@ -35,7 +36,7 @@ async def validation_error(_request: Request, error: RequestValidationError):
     return JSONResponse({"detail": ". ".join(dict.fromkeys(messages))}, status_code=422)
 
 
-for module in (auth, products, releases, feedback, admin):
+for module in (auth, products, releases, feedback, admin, orders):
     app.include_router(module.router, prefix="/api")
 
 

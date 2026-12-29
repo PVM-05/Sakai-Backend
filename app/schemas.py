@@ -3,7 +3,7 @@
 # VI: Hình dạng dữ liệu vào và ra của API. Pydantic kiểm tra mọi yêu cầu trước khi mã xử lý
 # chạy. Tên kết thúc bằng In là đầu vào, bằng Out là đầu ra.
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
@@ -83,6 +83,8 @@ class UserUpdate(BaseModel):
 
 
 class ProductIn(BaseModel):
+    category: Literal["tool","skill"] = "tool"
+    price: int = Field(default=0, ge=0, le=2_000_000_000, strict=True)
     slug: Slug
     name: Name
     summary: Summary
@@ -108,6 +110,8 @@ class ReleaseOut(Output):
 
 class ProductOut(Output):
     id: int
+    price: int
+    category: str
     slug: str
     name: str
     summary: str
