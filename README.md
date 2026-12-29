@@ -56,3 +56,15 @@ Khi sửa `app/models.py`, tạo bước chuyển đổi mới:
 ## Cửa hàng
 
 Chạy Alembic trước khi khởi động API. Migration 6ff9037890ef giữ sản phẩm cũ ở nhóm Tool, giá 0. Đơn mua lưu giá tại thời điểm gửi. Quản trị viên liên hệ theo email và đối soát thủ công. Xác nhận đã nhận tiền sẽ mở các phiên bản đã công bố cho tài khoản đó. Nếu không có bản phát hành, người bán cần gửi tệp qua email. Chưa có cổng thanh toán hoặc gửi thư tự động. Máy chủ chuyển hướng đến URL tải, nên người mua có thể chia sẻ URL đích. Dùng kho riêng và liên kết ký ngắn hạn trước khi phân phối tệp cần bảo vệ.
+
+Chạy cửa hàng thử trong một cửa sổ PowerShell riêng, tách khỏi dữ liệu thật bằng các biến môi trường sau.
+
+~~~powershell
+$env:DATABASE_URL = "sqlite:///./store-demo.db"
+$env:COOKIE_SECURE = "false"
+.\venv\Scripts\python.exe -m alembic upgrade head
+.\venv\Scripts\python.exe -m app.demo
+.\venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+~~~
+
+Dữ liệu demo chỉ có tên, mô tả và giá minh họa, không có tệp phát hành. Tạo tài khoản quản trị bằng app.create_admin trong môi trường tương ứng.
