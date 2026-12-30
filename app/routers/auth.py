@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from ..config import settings
 from ..deps import CurrentUser, Db
 from ..models import RefreshToken, User
-from ..schemas import LoginIn, RegisterIn, UserOut
+from ..schemas import ChangePasswordIn, LoginIn, RegisterIn, UserOut
 from ..security import (
     COOKIE_NAME,
     REFRESH_COOKIE_NAME,
@@ -130,6 +130,24 @@ def refresh(
         raise HTTPException(401, "Phiên đăng nhập đã hết hạn")
     issue_session(response, db, user, old=row)
     return user
+
+# EN: Changes the password, revokes every refresh token, then issues a fresh pair for
+# this device. Other devices must log in again.
+# VI: Đổi mật khẩu, thu hồi mọi refresh token, rồi cấp cặp token mới cho thiết bị này.
+# Thiết bị khác phải đăng nhập lại.
+@router.post("/change-password", status_code=204)
+def change_password(data: ChangePasswordIn, response: Response, db: Db, user: CurrentUser):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(401, "Mật khẩu hiện tại không đúng")
+    if data.new_password == data.current_password:
+        raise HTTPException(400, "Mật khẩu mới phải khác mật khẩu hiện tại")
+    user.password_hash = hash_password(data.new_password)
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
+    issue_session(response, db, user)
 
 
 @router.post("/logout", status_code=204)
