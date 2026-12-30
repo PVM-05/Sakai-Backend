@@ -15,9 +15,14 @@ COOKIE_NAME = "sakai_session"
 REFRESH_COOKIE_NAME = "sakai_refresh"
 ALGORITHM = "HS256"
 
+hasher = PasswordHasher()
+
+
 
 def hash_password(password: str) -> str:
     return hasher.hash(password)
+
+DUMMY_HASH = hasher.hash("khong-phai-mat-khau-that")
 
 
 # EN: Always runs one hash check, even without an account, to keep the response time similar.
@@ -71,5 +76,5 @@ def hash_refresh_token(raw: str) -> str:
 
 def new_refresh_token() -> tuple[str, str, datetime]:
     raw = secrets.token_urlsafe(48)
-    expires = datetime.now(timezone.utc) + timedelta(days=settings.refesth_token_expire_days)
+    expires = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
     return raw, hash_refresh_token(raw), expires    

@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     # VI: Đặt true khi chạy thật để trình duyệt chỉ gửi cookie qua HTTPS.
     cookie_secure: bool = False
     access_token_expire_minutes: int = 15  # 15 phut
-    refesth_token_expire_days: int = 7  # 7 ngay
-    
+    refresh_token_expire_days: int = 7  # 7 ngay
+
 
 
 settings = Settings()
