@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     # EN: Set to true in production so the browser only sends the cookie over HTTPS.
     # VI: Đặt true khi chạy thật để trình duyệt chỉ gửi cookie qua HTTPS.
     cookie_secure: bool = False
-    session_hours: int = 24
+    access_token_expire_minutes: int = 15  # 15 phut
+    refesth_token_expire_days: int = 7  # 7 ngay
+    
 
 
 settings = Settings()
