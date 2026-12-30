@@ -66,6 +66,10 @@ class LoginIn(BaseModel):
     email: Email
     password: str = Field(max_length=128)
 
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)    
+
 
 # EN: Lists the fields that may be returned. The password hash is left out on purpose.
 # VI: Liệt kê các trường được phép trả về. Mã băm mật khẩu được cố ý bỏ ra ngoài.
