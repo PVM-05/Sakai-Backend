@@ -103,7 +103,7 @@ class Order(Base):
     user: Mapped[User] = relationship()
     product: Mapped[Product] = relationship()
 
-class RefeshToken(Base):
+class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
