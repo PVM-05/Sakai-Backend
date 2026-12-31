@@ -148,13 +148,18 @@ class FeedbackIn(BaseModel):
     message: Message
 
 
+# EN: Sends a reply, changes the status, or both.
+# VI: Gửi câu trả lời, đổi trạng thái, hoặc cả hai.
 class FeedbackUpdate(BaseModel):
-    is_resolved: bool
+    is_resolved: bool | None = None
+    reply: Message | None = None
 
 
 class FeedbackOut(Output):
     id: int
     message: str
+    reply: str | None
+    replied_at: UtcDatetime | None
     is_resolved: bool
     created_at: UtcDatetime
 

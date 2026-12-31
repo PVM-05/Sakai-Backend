@@ -2,6 +2,8 @@
 # added here is protected by default.
 # VI: Các endpoint quản trị. Cả nhóm yêu cầu quyền quản trị, nên endpoint mới thêm vào đây
 # được bảo vệ sẵn.
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -126,9 +128,16 @@ def list_feedback(db: Db):
     ).all()
 
 
+# EN: Replying also marks the feedback as resolved. Sending another reply replaces the old one.
+# VI: Trả lời xong thì góp ý được coi là đã xử lý. Gửi lần nữa sẽ thay câu trả lời cũ.
 @router.patch("/feedback/{feedback_id}", response_model=AdminFeedbackOut)
 def update_feedback(feedback_id: int, data: FeedbackUpdate, db: Db):
     item = find(db, Feedback, feedback_id)
-    item.is_resolved = data.is_resolved
+    if data.reply is not None:
+        item.reply = data.reply
+        item.replied_at = datetime.now(timezone.utc)
+        item.is_resolved = True
+    if data.is_resolved is not None:
+        item.is_resolved = data.is_resolved
     db.commit()
     return item

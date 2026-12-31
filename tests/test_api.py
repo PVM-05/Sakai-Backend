@@ -271,6 +271,23 @@ def test_feedback(client, user_client, admin_client):
     assert admin_client.get("/api/feedback").json() == []
 
 
+def test_feedback_reply(user_client, admin_client):
+    item = user_client.post("/api/feedback", json={"message": "Tải ở đâu?"}).json()
+    assert item["reply"] is None
+    url = f"/api/admin/feedback/{item['id']}"
+    assert user_client.patch(url, json={"reply": "Tự trả lời"}).status_code == 403
+    assert admin_client.patch(url, json={"reply": "  "}).status_code == 422
+
+    assert admin_client.patch(url, json={"reply": "Ở trang sản phẩm"}).status_code == 200
+    seen = user_client.get("/api/feedback").json()[0]
+    assert (seen["reply"], seen["is_resolved"]) == ("Ở trang sản phẩm", True)
+    assert seen["replied_at"].endswith("Z")
+
+    admin_client.patch(url, json={"is_resolved": False})
+    seen = user_client.get("/api/feedback").json()[0]
+    assert (seen["reply"], seen["is_resolved"]) == ("Ở trang sản phẩm", False)
+
+
 # EN: A locked user loses access at once, even with a valid cookie.
 # VI: Người bị khóa mất quyền ngay, dù cookie vẫn còn hạn.
 def test_locked_user_loses_access(user_client, admin_client):
