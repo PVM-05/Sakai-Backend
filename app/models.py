@@ -117,6 +117,17 @@ class Order(Base):
     user: Mapped[User] = relationship()
     product: Mapped[Product] = relationship()
 
+
+# EN: A recent login attempt. Rows are deleted after a correct password or a few minutes.
+# VI: Một lần thử đăng nhập gần đây. Dòng bị xóa khi mật khẩu đúng hoặc sau vài phút.
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
 

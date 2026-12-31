@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..config import settings
 from ..deps import CurrentUser, Db
+from ..login_limit import clear_attempts, start_attempt
 from ..models import RefreshToken, User
 from ..schemas import ChangePasswordIn, LoginIn, RegisterIn, UserOut
 from ..security import (
@@ -92,11 +93,13 @@ def register(data: RegisterIn, response: Response, db: Db):
 
 @router.post("/login", response_model=UserOut)
 def login(data: LoginIn, response: Response, db: Db):
+    start_attempt(db, data.email)
     user = find_user(db, data.email)
     if not verify_password(data.password, user.password_hash if user else None):
         raise HTTPException(401, "Email hoặc mật khẩu không đúng")
     if not user.is_active:
         raise HTTPException(403, "Tài khoản đã bị khóa")
+    clear_attempts(db, data.email)
     issue_session(response, db, user)
     return user
 
