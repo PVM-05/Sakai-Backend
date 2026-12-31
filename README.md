@@ -46,7 +46,7 @@ Kiểm thử tự tạo cơ sở dữ liệu riêng có tên kết thúc bằng 
 | `products` | Sản phẩm hiển thị trên website |
 | `releases` | Phiên bản và liên kết tải của từng sản phẩm |
 | `downloads` | Lượt tải |
-| `feedback` | Góp ý và báo lỗi |
+| `feedback` | Góp ý, báo lỗi và câu trả lời |
 
 Khi sửa `app/models.py`, tạo bước chuyển đổi mới:
 

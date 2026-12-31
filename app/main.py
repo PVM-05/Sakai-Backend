@@ -23,6 +23,7 @@ FIELD_MESSAGES = {
     "notes": "Ghi chú quá dài",
     "download_url": "Liên kết tải phải là địa chỉ https hợp lệ",
     "message": "Nội dung cần từ 1 đến 5000 ký tự",
+    "reply": "Câu trả lời cần từ 1 đến 5000 ký tự",
 }
 
 
