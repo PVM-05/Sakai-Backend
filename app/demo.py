@@ -1,4 +1,4 @@
-"""Local sample catalogue. Use a dedicated demo database."""
+"""Local sample catalogue. Use a dedicated demo database whose name ends with _demo."""
 from sqlalchemy import select
 
 from .database import SessionLocal, engine
@@ -6,8 +6,8 @@ from .models import Product
 from .seed import main as seed_studio
 
 if __name__ == "__main__":
-    if engine.url.database != "./store-demo.db":
-        raise SystemExit("Use DATABASE_URL=sqlite:///./store-demo.db")
+    if not (engine.url.database or "").endswith("_demo"):
+        raise SystemExit("Tên cơ sở dữ liệu demo phải kết thúc bằng _demo, ví dụ sakai_demo")
     seed_studio()
     with SessionLocal() as db:
         for slug, name, summary, description, price in [

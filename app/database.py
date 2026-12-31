@@ -1,28 +1,13 @@
-# EN: Database connection. SQLite is used for development; changing DATABASE_URL switches to
-# PostgreSQL.
-# VI: Kết nối cơ sở dữ liệu. Khi phát triển dùng SQLite, đổi DATABASE_URL để chuyển sang
-# PostgreSQL.
-from sqlalchemy import create_engine, event
+# EN: Connection to PostgreSQL. The address comes from DATABASE_URL.
+# VI: Kết nối PostgreSQL. Địa chỉ lấy từ DATABASE_URL.
+from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
 
-is_sqlite = settings.database_url.startswith("sqlite")
-engine = create_engine(
-    settings.database_url,
-    connect_args={"check_same_thread": False} if is_sqlite else {},
-)
-
-if is_sqlite:
-
-    # EN: SQLite ignores foreign keys by default, so they are switched on for every new
-    # connection.
-    # VI: SQLite mặc định bỏ qua khóa ngoại, nên phải bật cho từng kết nối mới.
-    @event.listens_for(engine, "connect")
-    def enable_foreign_keys(connection, _record):
-        connection.execute("PRAGMA foreign_keys=ON")
-
-
+# EN: pool_pre_ping replaces connections that PostgreSQL closed, for example after a restart.
+# VI: pool_pre_ping thay kết nối đã bị PostgreSQL đóng, ví dụ sau khi khởi động lại.
+engine = create_engine(settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

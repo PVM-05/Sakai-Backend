@@ -17,10 +17,10 @@ from pydantic import (
 )
 
 
-# EN: SQLite drops the time zone, so UTC is attached again before the value is returned.
+# EN: PostgreSQL returns times in the zone of its connection, so they are converted to UTC.
 def as_utc(value: datetime) -> datetime:
-    """SQLite không lưu múi giờ, nên gắn lại UTC khi trả về."""
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    """PostgreSQL trả giờ theo múi giờ của kết nối, nên đổi về UTC khi trả ra."""
+    return value.astimezone(timezone.utc)
 
 
 # EN: Only https links are accepted, which blocks javascript: links and unencrypted downloads.
