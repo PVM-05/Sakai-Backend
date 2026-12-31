@@ -20,6 +20,7 @@ from ..security import (
     new_refresh_token,
     verify_password,
 )
+from ..users import email_exists, find_user
 
 router = APIRouter(prefix="/auth", tags=["Tài khoản"])
 
@@ -72,8 +73,14 @@ def clear_session(response: Response) -> None:
 
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(data: RegisterIn, response: Response, db: Db):
+    if email_exists(db, data.email):
+        raise HTTPException(409, "Email này đã được đăng ký")
     user = User(email=data.email, name=data.name, password_hash=hash_password(data.password))
     db.add(user)
+    # EN: Two sign-ups at the same moment can both pass the check above. The unique column stops
+    # the second one.
+    # VI: Hai lần đăng ký cùng lúc có thể cùng qua bước kiểm tra trên. Cột email không cho trùng
+    # sẽ chặn lần thứ hai.
     try:
         db.commit()
     except IntegrityError:
@@ -85,7 +92,7 @@ def register(data: RegisterIn, response: Response, db: Db):
 
 @router.post("/login", response_model=UserOut)
 def login(data: LoginIn, response: Response, db: Db):
-    user = db.scalar(select(User).where(User.email == data.email))
+    user = find_user(db, data.email)
     if not verify_password(data.password, user.password_hash if user else None):
         raise HTTPException(401, "Email hoặc mật khẩu không đúng")
     if not user.is_active:
