@@ -11,7 +11,8 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.database import get_db
 from app.main import app
-from app.models import RefreshToken, User
+from app.login_limit import MAX_ATTEMPTS, WINDOW
+from app.models import LoginAttempt, RefreshToken, User
 from app.users import email_exists
 from tests.conftest import PASSWORD
 
@@ -58,6 +59,56 @@ def test_wrong_login_gives_same_answer(user_client, email):
     response = user_client.post("/api/auth/login", json={"email": email, "password": "sai"})
     assert response.status_code == 401
     assert response.json()["detail"] == "Email hoặc mật khẩu không đúng"
+
+
+@pytest.mark.parametrize("email", ["khach@example.com", "khong-co@example.com"])
+def test_too_many_wrong_logins(user_client, db, email):
+    def login(password):
+        data = {"email": email, "password": password}
+        return user_client.post("/api/auth/login", json=data)
+
+    for _ in range(MAX_ATTEMPTS):
+        assert login("sai").status_code == 401
+    # EN: Even the right password waits, otherwise the answer would confirm a guess.
+    # VI: Mật khẩu đúng cũng phải chờ, nếu không câu trả lời sẽ xác nhận mật khẩu đoán trúng.
+    blocked = login(PASSWORD)
+    assert blocked.status_code == 429
+    assert "5 phút" in blocked.json()["detail"]
+    assert 0 < int(blocked.headers["retry-after"]) <= WINDOW.total_seconds()
+
+    other = {"email": "nguoi-khac@example.com", "password": "sai"}
+    assert user_client.post("/api/auth/login", json=other).status_code == 401
+
+    db.execute(update(LoginAttempt).values(created_at=LoginAttempt.created_at - WINDOW))
+    db.commit()
+    assert login("sai").status_code == 401
+
+
+def test_right_password_resets_wrong_logins(user_client):
+    data = {"email": "khach@example.com", "password": PASSWORD}
+    for _ in range(3):
+        for _ in range(MAX_ATTEMPTS - 1):
+            user_client.post("/api/auth/login", json={**data, "password": "sai"})
+        assert user_client.post("/api/auth/login", json=data).status_code == 200
+
+
+# EN: Each request needs its own database session here, like in production.
+# VI: Ở đây mỗi yêu cầu cần phiên cơ sở dữ liệu riêng, giống khi chạy thật.
+def test_wrong_logins_sent_together(user_client, engine):
+    def own_session():
+        with sessionmaker(engine, expire_on_commit=False)() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = own_session
+
+    def attempt(_):
+        data = {"email": "khach@example.com", "password": "sai"}
+        return TestClient(app).post("/api/auth/login", json=data).status_code
+
+    with ThreadPoolExecutor(12) as pool:
+        codes = list(pool.map(attempt, range(12)))
+    assert codes.count(401) == MAX_ATTEMPTS
+    assert codes.count(429) == 12 - MAX_ATTEMPTS
 
 
 def test_validation_does_not_echo_password(client):

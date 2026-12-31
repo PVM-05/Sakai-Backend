@@ -46,6 +46,7 @@ Kiểm thử tự tạo cơ sở dữ liệu riêng có tên kết thúc bằng 
 | `products` | Sản phẩm hiển thị trên website |
 | `releases` | Phiên bản và liên kết tải của từng sản phẩm |
 | `downloads` | Lượt tải |
+| `login_attempts` | Các lần đăng nhập sai trong vài phút gần nhất |
 | `feedback` | Góp ý, báo lỗi và câu trả lời |
 
 Khi sửa `app/models.py`, tạo bước chuyển đổi mới:
@@ -59,7 +60,7 @@ Khi sửa `app/models.py`, tạo bước chuyển đổi mới:
 
 - Đặt `DATABASE_URL` tới PostgreSQL trên máy chủ, giữ phần đầu `postgresql+psycopg://`, và `COOKIE_SECURE=true`.
 - Dùng `SECRET_KEY` riêng, không dùng lại khóa trên máy.
-- Thêm giới hạn số lần đăng nhập ở máy chủ trung gian. Backend chưa có phần này.
+- Backend chặn đăng nhập sau 5 lần sai trong 5 phút, đếm theo email. Thêm giới hạn theo địa chỉ IP ở máy chủ trung gian để chặn người thử nhiều email khác nhau.
 
 ## Cửa hàng
 
