@@ -120,11 +120,14 @@ class ProductOut(Output):
     name: str
     summary: str
     image_path: str | None
+    # EN: Newest published version. Empty when there is nothing to download yet.
+    # VI: Phiên bản đang hiện mới nhất. Để trống khi chưa có gì để tải.
+    latest: ReleaseOut | None
 
 
 class ProductDetailOut(ProductOut):
     description: str
-    releases: list[ReleaseOut] = []
+    releases: list[ReleaseOut]
 
 
 class AdminProductOut(ProductOut):

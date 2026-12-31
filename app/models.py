@@ -45,6 +45,18 @@ class Product(Base):
     image_path: Mapped[str | None] = mapped_column(String(300))
     is_published: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # EN: Published versions only, newest first.
+    # VI: Chỉ gồm các phiên bản đang hiện, bản mới nhất đứng trước.
+    releases: Mapped[list["Release"]] = relationship(
+        primaryjoin="and_(Release.product_id == Product.id, Release.is_published)",
+        order_by="(Release.created_at.desc(), Release.id.desc())",
+        lazy="selectin",
+        viewonly=True,
+    )
+
+    @property
+    def latest(self) -> "Release | None":
+        return self.releases[0] if self.releases else None
 
 
 # EN: One version of a product. Two products may both have version 1.0.0, but one product
