@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     # EN: PostgreSQL only, for example postgresql+psycopg://user:password@localhost:5432/sakai
     # VI: Chỉ dùng PostgreSQL, ví dụ postgresql+psycopg://user:password@localhost:5432/sakai
     database_url: str = Field(pattern=r"^postgresql\+psycopg://")
+    # EN: Account that receives bank transfers, shown to buyers with an unpaid order. When any of
+    # these is empty, the website says that instructions are sent by email.
+    # VI: Tài khoản nhận chuyển khoản, hiện cho người có đơn chưa thanh toán. Thiếu một trong ba
+    # giá trị thì website báo hướng dẫn được gửi qua email.
+    bank_name: str = ""
+    bank_account: str = ""
+    bank_holder: str = ""
     # EN: Set to true in production so the browser only sends the cookie over HTTPS.
     # VI: Đặt true khi chạy thật để trình duyệt chỉ gửi cookie qua HTTPS.
     cookie_secure: bool = False

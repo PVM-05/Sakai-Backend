@@ -222,3 +222,45 @@ def test_store(client, user_client, admin_client):
     assert admin_client.patch(f"/api/admin/orders/{new['id']}", json={"status":"paid"}).status_code == 204
     assert user_client.get(url, follow_redirects=False).status_code == 302
     assert user_client.post("/api/orders", json={**data, "price": 120000}).status_code == 409
+
+
+@pytest.fixture
+def order(user_client, admin_client):
+    product = admin_client.post("/api/admin/products", json={**PRODUCT, "price": 50000}).json()
+    data = {"product_id": product["id"], "price": 50000}
+    return user_client.post("/api/orders", json=data).json()
+
+
+def test_order_shows_how_to_pay(user_client, admin_client, order, monkeypatch):
+    url = f"/api/orders/{order['id']}"
+    assert user_client.get(url).json()["payment"] is None
+    monkeypatch.setattr("app.config.settings.bank_name", "Ngân hàng thử")
+    monkeypatch.setattr("app.config.settings.bank_account", "000111")
+    monkeypatch.setattr("app.config.settings.bank_holder", "SAKAI")
+    data = user_client.get(url).json()
+    assert data["code"] == f"SAKAI{order['id']}"
+    assert data["payment"] == {"bank": "Ngân hàng thử", "account": "000111", "holder": "SAKAI"}
+    assert admin_client.get("/api/admin/orders").json()[0]["code"] == data["code"]
+    admin_client.patch(f"/api/admin/orders/{order['id']}", json={"status": "paid"})
+    data = user_client.get(url).json()
+    assert (data["status"], data["payment"]) == ("paid", None)
+
+
+def test_order_is_private(client, admin_client, order):
+    url = f"/api/orders/{order['id']}"
+    assert client.get(url).status_code == 401
+    assert admin_client.get(url).status_code == 404
+    assert client.post(url + "/cancel").status_code == 401
+    assert admin_client.post(url + "/cancel").status_code == 409
+
+
+def test_buyer_cancels_only_unpaid_order(user_client, admin_client, order):
+    url = f"/api/orders/{order['id']}"
+    assert user_client.post(url + "/cancel").status_code == 204
+    assert user_client.get(url).json()["status"] == "cancelled"
+    assert user_client.post(url + "/cancel").status_code == 409
+    data = {"product_id": order["product"]["id"], "price": 50000}
+    new = user_client.post("/api/orders", json=data).json()
+    admin_client.patch(f"/api/admin/orders/{new['id']}", json={"status": "paid"})
+    assert user_client.post(f"/api/orders/{new['id']}/cancel").status_code == 409
+    assert user_client.get(f"/api/orders/{new['id']}").json()["status"] == "paid"
