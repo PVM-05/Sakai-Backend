@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     access_token_expire_minutes: int = 15  # 15 phut
     refresh_token_expire_days: int = 7  # 7 ngay
+    # EN: How long a replaced refresh token still works, so tabs that refresh together stay
+    # logged in.
+    # VI: Token refresh vừa được thay còn dùng được bao lâu, để các thẻ cùng làm mới phiên
+    # không bị đăng xuất.
+    refresh_reuse_grace_seconds: int = 10
 
 
 
