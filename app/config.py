@@ -7,14 +7,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        # EN: Keeps the key and the database password out of error messages.
+        # VI: Không để lộ khóa và mật khẩu cơ sở dữ liệu trong thông báo lỗi.
+        hide_input_in_errors=True,
+    )
 
     # EN: Signs the login token. The application refuses to start when the key is missing or
     # shorter than 32 characters.
     # VI: Dùng để ký mã đăng nhập. Ứng dụng không khởi động nếu thiếu khóa hoặc khóa ngắn hơn
     # 32 ký tự.
     secret_key: str = Field(min_length=32)
-    database_url: str = "sqlite:///./sakai.db"
+    # EN: PostgreSQL only, for example postgresql+psycopg://user:password@localhost:5432/sakai
+    # VI: Chỉ dùng PostgreSQL, ví dụ postgresql+psycopg://user:password@localhost:5432/sakai
+    database_url: str = Field(pattern=r"^postgresql\+psycopg://")
     # EN: Set to true in production so the browser only sends the cookie over HTTPS.
     # VI: Đặt true khi chạy thật để trình duyệt chỉ gửi cookie qua HTTPS.
     cookie_secure: bool = False

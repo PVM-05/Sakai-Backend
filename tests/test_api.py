@@ -1,7 +1,11 @@
 # EN: Tests of the public behaviour: accounts, permissions, products, releases and feedback.
 # VI: Kiểm thử hành vi công khai: tài khoản, phân quyền, sản phẩm, phiên bản và góp ý.
-import pytest
+from datetime import datetime, timedelta, timezone
 
+import pytest
+from sqlalchemy import update
+
+from app.models import RefreshToken
 from tests.conftest import PASSWORD
 
 RELEASE = {
@@ -61,6 +65,34 @@ def test_validation_does_not_echo_password(client):
 def test_register_cannot_grant_admin(client):
     data = {"email": "a@example.com", "name": "A", "password": PASSWORD, "is_admin": True}
     assert client.post("/api/auth/register", json=data).json()["is_admin"] is False
+
+
+# EN: The access cookie lasts 15 minutes. After that the refresh cookie must open a new
+# session, and presenting the old one again must close every session.
+# VI: Cookie truy cập chỉ sống 15 phút. Sau đó cookie refresh phải mở được phiên mới, còn trình
+# lại cookie cũ thì phải đóng mọi phiên.
+def test_refresh_keeps_user_logged_in(user_client):
+    old = user_client.cookies["sakai_refresh"]
+    user_client.cookies.delete("sakai_session")
+    assert user_client.get("/api/auth/me").status_code == 401
+    response = user_client.post("/api/auth/refresh")
+    assert response.status_code == 200
+    assert response.json()["created_at"].endswith("Z")
+    assert user_client.get("/api/auth/me").status_code == 200
+
+    new = user_client.cookies["sakai_refresh"]
+    assert new != old
+    for token in (old, new):
+        user_client.cookies.clear()
+        user_client.cookies.set("sakai_refresh", token)
+        assert user_client.post("/api/auth/refresh").status_code == 401
+
+
+def test_expired_refresh_is_rejected(user_client, db):
+    past = datetime.now(timezone.utc) - timedelta(seconds=1)
+    db.execute(update(RefreshToken).values(expires_at=past))
+    db.commit()
+    assert user_client.post("/api/auth/refresh").status_code == 401
 
 
 def test_forged_cookie_is_rejected(client):
