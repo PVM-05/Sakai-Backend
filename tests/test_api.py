@@ -196,6 +196,24 @@ def test_product_release_and_download_count(client, admin_client, product_id):
     assert admin_client.get("/api/admin/releases").json()[0]["download_count"] == 1
 
 
+# EN: The website builds its download buttons from this field.
+# VI: Website dựng nút tải từ trường này.
+def test_latest_release(client, admin_client, product_id):
+    def latest():
+        return client.get("/api/products").json()[0]["latest"]
+
+    def add(version, published):
+        data = {**RELEASE, "product_id": product_id, "version": version, "is_published": published}
+        assert admin_client.post("/api/admin/releases", json=data).status_code == 201
+
+    assert latest() is None
+    add("1.0.0", True)
+    add("1.1.0", True)
+    add("2.0.0", False)
+    assert latest()["version"] == "1.1.0"
+    assert "download_url" not in latest()
+
+
 def test_two_products_can_share_version(admin_client, product_id):
     other = admin_client.post("/api/admin/products", json={**PRODUCT, "slug": "khac"}).json()["id"]
     for item in (product_id, other):
