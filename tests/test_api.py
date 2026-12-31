@@ -5,13 +5,14 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
 from app.database import get_db
 from app.main import app
-from app.models import RefreshToken
+from app.models import RefreshToken, User
+from app.users import email_exists
 from tests.conftest import PASSWORD
 
 RELEASE = {
@@ -333,3 +334,23 @@ def test_buyer_cancels_only_unpaid_order(user_client, admin_client, order):
     admin_client.patch(f"/api/admin/orders/{new['id']}", json={"status": "paid"})
     assert user_client.post(f"/api/orders/{new['id']}/cancel").status_code == 409
     assert user_client.get(f"/api/orders/{new['id']}").json()["status"] == "paid"
+
+
+def test_email_exists(user_client, db):
+    assert email_exists(db, "khach@example.com")
+    assert email_exists(db, " Khach@Example.com ")
+    assert not email_exists(db, "nguoi-moi@example.com")
+
+
+@pytest.mark.parametrize("checked_first", [True, False])
+def test_register_rejects_existing_email(client, user_client, db, monkeypatch, checked_first):
+    # EN: False stands for two sign-ups at the same moment: the check misses, the database does not.
+    # VI: False ứng với hai lần đăng ký cùng lúc: bước kiểm tra bỏ sót nhưng cơ sở dữ liệu vẫn chặn.
+    if not checked_first:
+        monkeypatch.setattr("app.routers.auth.email_exists", lambda *_: False)
+    data = {"email": "KHACH@example.com", "name": "Người khác", "password": PASSWORD}
+    response = client.post("/api/auth/register", json=data)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Email này đã được đăng ký"
+    assert not response.cookies
+    assert db.scalar(select(func.count()).select_from(User)) == 1

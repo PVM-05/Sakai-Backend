@@ -7,12 +7,12 @@ import sys
 from getpass import getpass
 
 from pydantic import ValidationError
-from sqlalchemy import select
 
 from .database import SessionLocal
 from .models import User
 from .schemas import RegisterIn
 from .security import hash_password
+from .users import email_exists
 
 
 # EN: getpass hides the password while typing and keeps it out of the command history.
@@ -27,7 +27,7 @@ def main() -> None:
     except ValidationError:
         sys.exit("Email không hợp lệ hoặc mật khẩu không đủ 8 ký tự.")
     with SessionLocal() as db:
-        if db.scalar(select(User).where(User.email == data.email)):
+        if email_exists(db, data.email):
             sys.exit("Email này đã được đăng ký.")
         db.add(
             User(
