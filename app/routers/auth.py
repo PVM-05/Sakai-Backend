@@ -1,6 +1,6 @@
 # EN: Registration, login, logout, session refresh and the current account.
 # VI: Đăng ký, đăng nhập, đăng xuất, làm mới phiên và thông tin tài khoản hiện tại.
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Response
@@ -94,6 +94,21 @@ def login(data: LoginIn, response: Response, db: Db):
     return user
 
 
+# EN: Tabs share one refresh cookie and may all send it when the session expires. A token that
+# was just replaced is therefore still accepted for a few seconds, unless its session has been
+# closed since by logging out or changing the password.
+# VI: Các thẻ dùng chung một cookie refresh và có thể cùng gửi khi phiên hết hạn. Vì vậy token
+# vừa được thay vẫn dùng được trong vài giây, trừ khi phiên đó đã bị đóng do đăng xuất hoặc
+# đổi mật khẩu.
+def just_replaced(db: Db, row: RefreshToken, now: datetime) -> bool:
+    grace = timedelta(seconds=settings.refresh_reuse_grace_seconds)
+    if row.replaced_by_id is None or now - row.revoked_at > grace:
+        return False
+    while row.replaced_by_id is not None:
+        row = db.get(RefreshToken, row.replaced_by_id)
+    return row.revoked_at is None
+
+
 # EN: Exchanges the refresh cookie for a new pair of tokens. A revoked token presented
 # again means it was copied, so every session of that user is revoked.
 # VI: Đổi cookie refresh lấy cặp token mới. Token đã thu hồi mà bị trình lại nghĩa là nó
@@ -106,14 +121,19 @@ def refresh(
 ):
     if not raw:
         raise HTTPException(401, "Phiên đăng nhập đã hết hạn")
+    # EN: The row stays locked until commit, so requests with the same token take turns.
+    # VI: Dòng này bị khóa đến khi commit, nên các yêu cầu cùng token phải lần lượt chờ nhau.
     row = db.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(raw))
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == hash_refresh_token(raw))
+        .with_for_update()
     )
     now = datetime.now(timezone.utc)
     if row is None:
         clear_session(response)
         raise HTTPException(401, "Phiên đăng nhập đã hết hạn")
-    if row.revoked_at is not None:
+    reused = row.revoked_at is not None
+    if reused and not just_replaced(db, row, now):
         db.execute(
             update(RefreshToken)
             .where(RefreshToken.user_id == row.user_id, RefreshToken.revoked_at.is_(None))
@@ -128,7 +148,9 @@ def refresh(
         db.commit()
         clear_session(response)
         raise HTTPException(401, "Phiên đăng nhập đã hết hạn")
-    issue_session(response, db, user, old=row)
+    # EN: Leaves a replaced token unchanged, so using it again does not extend the grace period.
+    # VI: Giữ nguyên token đã thay, nên dùng lại nó không kéo dài khoảng thời gian cho phép.
+    issue_session(response, db, user, old=None if reused else row)
     return user
 
 # EN: Changes the password, revokes every refresh token, then issues a fresh pair for

@@ -1,10 +1,16 @@
 # EN: Tests of the public behaviour: accounts, permissions, products, releases and feedback.
 # VI: Kiểm thử hành vi công khai: tài khoản, phân quyền, sản phẩm, phiên bản và góp ý.
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import update
+from sqlalchemy.orm import sessionmaker
 
+from app.config import settings
+from app.database import get_db
+from app.main import app
 from app.models import RefreshToken
 from tests.conftest import PASSWORD
 
@@ -68,10 +74,10 @@ def test_register_cannot_grant_admin(client):
 
 
 # EN: The access cookie lasts 15 minutes. After that the refresh cookie must open a new
-# session, and presenting the old one again must close every session.
+# session, and presenting the old one again later must close every session.
 # VI: Cookie truy cập chỉ sống 15 phút. Sau đó cookie refresh phải mở được phiên mới, còn trình
-# lại cookie cũ thì phải đóng mọi phiên.
-def test_refresh_keeps_user_logged_in(user_client):
+# lại cookie cũ sau đó thì phải đóng mọi phiên.
+def test_refresh_keeps_user_logged_in(user_client, db):
     old = user_client.cookies["sakai_refresh"]
     user_client.cookies.delete("sakai_session")
     assert user_client.get("/api/auth/me").status_code == 401
@@ -82,10 +88,73 @@ def test_refresh_keeps_user_logged_in(user_client):
 
     new = user_client.cookies["sakai_refresh"]
     assert new != old
-    for token in (old, new):
-        user_client.cookies.clear()
-        user_client.cookies.set("sakai_refresh", token)
-        assert user_client.post("/api/auth/refresh").status_code == 401
+    age_revoked_tokens(db)
+    assert refresh_with(user_client, old) == 401
+    assert refresh_with(user_client, new) == 401
+
+
+def refresh_with(client, token):
+    client.cookies.clear()
+    client.cookies.set("sakai_refresh", token)
+    return client.post("/api/auth/refresh").status_code
+
+
+# EN: Moves the moment of revocation back, as if the grace period had passed.
+# VI: Lùi thời điểm thu hồi, như thể đã qua khoảng thời gian cho phép.
+def age_revoked_tokens(db):
+    past = datetime.now(timezone.utc) - timedelta(seconds=settings.refresh_reuse_grace_seconds + 1)
+    db.execute(
+        update(RefreshToken).where(RefreshToken.revoked_at.is_not(None)).values(revoked_at=past)
+    )
+    db.commit()
+
+
+# EN: Two tabs share one cookie, so both may send it when the session expires. Real threads and
+# separate database sessions are used, as on the server.
+# VI: Hai thẻ dùng chung một cookie nên có thể cùng gửi khi phiên hết hạn. Dùng luồng thật và
+# phiên cơ sở dữ liệu riêng, giống trên máy chủ.
+def test_tabs_can_refresh_together(user_client, engine):
+    token = user_client.cookies["sakai_refresh"]
+    make_session = sessionmaker(engine, expire_on_commit=False)
+
+    def own_session():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = own_session
+    tabs = [TestClient(app) for _ in range(4)]
+    with ThreadPoolExecutor(len(tabs)) as pool:
+        assert list(pool.map(lambda tab: refresh_with(tab, token), tabs)) == [200] * len(tabs)
+    for tab in tabs:
+        assert tab.get("/api/auth/me").status_code == 200
+        assert tab.post("/api/auth/refresh").status_code == 200
+
+
+# EN: Using the old cookie does not extend the grace period.
+# VI: Dùng lại cookie cũ không kéo dài khoảng thời gian cho phép.
+def test_grace_period_is_not_extended(user_client, db):
+    old = user_client.cookies["sakai_refresh"]
+    assert refresh_with(user_client, old) == 200
+    revoked_at = db.query(RefreshToken.revoked_at).order_by(RefreshToken.id).limit(1)
+    first = revoked_at.scalar()
+    assert refresh_with(user_client, old) == 200
+    assert revoked_at.scalar() == first
+
+
+# EN: The grace period only covers rotation. After logout or a new password, old cookies stop
+# working at once.
+# VI: Khoảng thời gian cho phép chỉ áp dụng khi thay token. Sau khi đăng xuất hoặc đổi mật khẩu,
+# cookie cũ hết tác dụng ngay.
+@pytest.mark.parametrize("action", ["logout", "change-password"])
+def test_closed_session_cannot_be_reopened(user_client, action):
+    first = user_client.cookies["sakai_refresh"]
+    assert user_client.post("/api/auth/refresh").status_code == 200
+    second = user_client.cookies["sakai_refresh"]
+    body = {"current_password": PASSWORD, "new_password": PASSWORD + "-moi"}
+    response = user_client.post(f"/api/auth/{action}", json=body)
+    assert response.status_code == 204
+    assert refresh_with(user_client, first) == 401
+    assert refresh_with(user_client, second) == 401
 
 
 def test_expired_refresh_is_rejected(user_client, db):
