@@ -3,6 +3,10 @@
 """Thêm sản phẩm Sakai Studio nếu chưa có: python -m app.seed"""
 
 import sys
+import json
+from pathlib import Path
+
+DEFAULTS = json.loads(Path(__file__).with_name("showcase_defaults.json").read_text(encoding="utf8"))
 
 from sqlalchemy import select
 
@@ -30,6 +34,7 @@ def main() -> None:
         db.add(
             Product(
                 slug="sakai-studio",
+                showcase=DEFAULTS["sakai-studio"],
                 name="Sakai Studio",
                 summary="Ứng dụng Windows để xóa phụ đề, dịch và lồng tiếng video.",
                 description=DESCRIPTION,

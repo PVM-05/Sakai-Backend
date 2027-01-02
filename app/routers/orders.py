@@ -9,7 +9,7 @@ from sqlalchemy.orm import joinedload
 from ..config import settings
 from ..deps import AdminUser, CurrentUser, Db
 from ..models import Order, Product
-from ..schemas import Output, ProductOut, UtcDatetime
+from ..schemas import Output, ProductOut, ReleaseOut, UtcDatetime
 
 router = APIRouter(tags=["Đơn hàng"])
 
@@ -79,6 +79,24 @@ query = select(Order).options(joinedload(Order.product)).order_by(Order.id.desc(
 @router.get("/orders", response_model=list[OrderOut])
 def history(user: CurrentUser, db: Db):
     return db.scalars(query.where(Order.user_id == user.id)).all()
+
+
+class LibraryItem(Output):
+    id: int
+    name: str
+    category: str
+    releases: list[ReleaseOut]
+
+
+class LibraryEntry(Output):
+    id: int
+    created_at: UtcDatetime
+    product: LibraryItem
+
+
+@router.get("/library", response_model=list[LibraryEntry])
+def library(user: CurrentUser, db: Db):
+    return db.scalars(query.where(Order.user_id == user.id, Order.status == "paid")).all()
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)

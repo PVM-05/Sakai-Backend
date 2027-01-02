@@ -66,7 +66,7 @@ def save_release(db, release: Release, data: ReleaseIn) -> AdminReleaseOut:
 def save_product(db, product: Product, data: ProductIn) -> Product:
     for field, value in data.model_dump().items():
         # Older clients may omit store fields when editing an existing product.
-        if field in {"price", "category"} and field not in data.model_fields_set:
+        if field in {"price", "category", "showcase"} and field not in data.model_fields_set:
             continue
         setattr(product, field, value)
     save(db, product, "Đường dẫn này đã được dùng cho sản phẩm khác")

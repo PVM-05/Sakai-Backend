@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from .database import SessionLocal, engine
 from .models import Product
-from .seed import main as seed_studio
+from .seed import DEFAULTS, main as seed_studio
 
 if __name__ == "__main__":
     if not (engine.url.database or "").endswith("_demo"):
@@ -17,6 +17,6 @@ if __name__ == "__main__":
              "Skill mẫu hỗ trợ dựng hoạt hình. Từ kịch bản, chia cảnh thành các nhịp hành động và lập bảng kiểm bố cục, ánh sáng, chuyển động.", 249000),
         ]:
             if not db.scalar(select(Product).where(Product.slug == slug)):
-                db.add(Product(slug=slug, name=name, summary=summary, description=description,
+                db.add(Product(slug=slug, showcase=DEFAULTS[slug], name=name, summary=summary, description=description,
                                price=price, category="skill", is_published=True))
         db.commit()

@@ -17,9 +17,15 @@ router = APIRouter(prefix="/releases", tags=["Phiên bản"])
 @router.get("/{release_id}/download", status_code=302)
 def download(release_id: int, db: Db, user: OptionalUser):
     release = db.get(Release, release_id)
-    if release is None or not (release.is_published and release.product.is_published):
+    if release is None or not release.is_published:
         raise HTTPException(404, "Không tìm thấy phiên bản")
-    if release.product.price:
+    # Delisting stops new sales. Unpublishing a release revokes that file for everyone.
+    if not release.product.is_published:
+        if not user or not db.scalar(select(Order.id).where(
+            Order.product_id == release.product_id, Order.user_id == user.id, Order.status == "paid"
+        )):
+            raise HTTPException(404, "Không tìm thấy phiên bản")
+    elif release.product.price:
         if not user:
             raise HTTPException(401, "Hãy đăng nhập để tải")
         if not user.is_admin and not db.scalar(select(Order.id).where(

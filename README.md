@@ -78,3 +78,9 @@ $env:COOKIE_SECURE = "false"
 ~~~
 
 Dữ liệu demo chỉ có tên, mô tả và giá minh họa, không có tệp phát hành. Tạo tài khoản quản trị bằng app.create_admin trong môi trường tương ứng.
+
+## Nội dung sản phẩm và thư viện
+
+Chạy Alembic upgrade head trước khi khởi động máy chủ. Migration 18e2b931c47a thêm products.showcase, chuyển nội dung các trang mẫu hiện có và giữ nguyên giá, đơn hàng, tài khoản. Trường showcase trong API quản trị gồm features, needs, guide và media. Gửi đủ đối tượng để thay nội dung. Bỏ qua trường này để giữ nội dung cũ khi cập nhật từ client cũ.
+
+GET /api/library yêu cầu đăng nhập và chỉ trả các sản phẩm có đơn đã thanh toán của tài khoản hiện tại. Ngừng bán ẩn sản phẩm khỏi danh mục. Người mua cũ vẫn được tải các bản đang công bố, kể cả sau khi đổi giá. Ẩn phiên bản ngừng cấp liên kết qua API cho bản đó. URL đích bên ngoài đã chia sẻ trước đó vẫn do nơi lưu trữ quản lý.

@@ -440,3 +440,43 @@ def test_register_rejects_existing_email(client, user_client, db, monkeypatch, c
     assert response.json()["detail"] == "Email này đã được đăng ký"
     assert not response.cookies
     assert db.scalar(select(func.count()).select_from(User)) == 1
+
+
+def test_edit_showcase(admin_client, client):
+    video = dict(kind="video", title="Demo", src="/review/sub.mp4", poster="/review/sub.jpg")
+    show = dict(features=["Tạo SRT"], needs=["Windows"], media=[video], guide="Mở ứng dụng")
+    item = admin_client.post("/api/admin/products", json={**PRODUCT, "showcase": show})
+    assert item.status_code == 201
+    path = f"/api/admin/products/{item.json()['id']}"
+    assert admin_client.put(path, json=PRODUCT).status_code == 200
+    saved = client.get("/api/products/sakai-studio").json()["showcase"]
+    assert saved == {**show, "media": [{**video, "note": "", "simulated": True}]}
+    for src in ["//example.org/a.mp4", "/../a.mp4", "/a.svg", "https://example.org/a.mp4"]:
+        body = {**PRODUCT, "showcase": {"media": [{**video, "src": src}]}}
+        assert admin_client.put(path, json=body).status_code == 422
+    assert admin_client.put(path, json={**PRODUCT, "showcase": {}}).status_code == 200
+    assert client.get("/api/products").json()[0]["showcase"]["media"] == []
+
+
+def test_library_after_delisting(client, user_client, admin_client):
+    product = {**PRODUCT, "price": 90000}
+    pid = admin_client.post("/api/admin/products", json=product).json()["id"]
+    release = {**RELEASE, "product_id": pid}
+    rid = admin_client.post("/api/admin/releases", json=release).json()["id"]
+    url = f"/api/releases/{rid}/download"
+    data = {"product_id": pid, "price": 90000}
+    oid = user_client.post("/api/orders", json=data).json()["id"]
+    assert client.get("/api/library").status_code == 401
+    assert user_client.get("/api/library").json() == []
+    admin_client.patch(f"/api/admin/orders/{oid}", json={"status": "paid"})
+    admin_client.put(f"/api/admin/products/{pid}", json={**product, "is_published": False})
+    assert client.get(url, follow_redirects=False).status_code == 404
+    assert admin_client.get("/api/library").json() == []
+    assert admin_client.post("/api/orders", json=data).status_code == 404
+    owned = user_client.get("/api/library").json()[0]["product"]
+    assert owned["releases"][0]["id"] == rid
+    assert "download_url" not in owned["releases"][0]
+    assert user_client.get(url, follow_redirects=False).status_code == 302
+    admin_client.put(f"/api/admin/releases/{rid}", json={**release, "is_published": False})
+    assert user_client.get("/api/library").json()[0]["product"]["releases"] == []
+    assert user_client.get(url, follow_redirects=False).status_code == 404

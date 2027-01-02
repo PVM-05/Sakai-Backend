@@ -86,7 +86,45 @@ class UserUpdate(BaseModel):
     is_active: bool
 
 
+def check_suffix(extensions: tuple[str, ...]):
+    def validate(path: str) -> str:
+        if not path.lower().endswith(extensions):
+            raise ValueError("Định dạng tệp không hợp lệ")
+        return path
+    return AfterValidator(validate)
+
+
+Picture = Annotated[ImagePath, check_suffix((".png", ".jpg", ".jpeg", ".webp", ".avif"))]
+Movie = Annotated[ImagePath, check_suffix((".mp4", ".webm"))]
+
+
+class PictureItem(BaseModel):
+    kind: Literal["image"]
+    title: Name
+    src: Picture
+
+
+class VideoItem(BaseModel):
+    kind: Literal["video"]
+    title: Name
+    src: Movie
+    poster: Picture
+    note: str = Field(default="", max_length=300)
+    simulated: bool = True
+
+
+MediaItem = Annotated[PictureItem | VideoItem, Field(discriminator="kind")]
+
+
+class Showcase(BaseModel):
+    features: list[Summary] = Field(default_factory=list, max_length=12)
+    needs: list[Summary] = Field(default_factory=list, max_length=12)
+    media: list[MediaItem] = Field(default_factory=list, max_length=8)
+    guide: str = Field(default="", max_length=5000)
+
+
 class ProductIn(BaseModel):
+    showcase: Showcase = Field(default_factory=Showcase)
     category: Literal["tool","skill"] = "tool"
     price: int = Field(default=0, ge=0, le=2_000_000_000, strict=True)
     slug: Slug
@@ -113,6 +151,7 @@ class ReleaseOut(Output):
 
 
 class ProductOut(Output):
+    showcase: Showcase
     id: int
     price: int
     category: str

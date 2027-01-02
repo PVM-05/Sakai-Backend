@@ -4,7 +4,7 @@
 # Download, User 1-n Download, User 1-n Feedback.
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -36,6 +36,7 @@ class Product(Base):
     __tablename__ = "products"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    showcase: Mapped[dict] = mapped_column(JSON, default=dict)
     category: Mapped[str] = mapped_column(String(12), default="tool")
     price: Mapped[int] = mapped_column(default=0)
     slug: Mapped[str] = mapped_column(String(100), unique=True)
